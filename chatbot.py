@@ -27,6 +27,7 @@ ALIASES = {
     "dadra and nagar haveli and daman and diu": "daman and diu",
 }
 
+
 def canon_state(s: str) -> str:
     if s is None:
         return ""
@@ -38,8 +39,10 @@ def canon_state(s: str) -> str:
     x = ALIASES.get(x, x)
     return x
 
+
 def pretty_state(s: str) -> str:
     return str(s).strip().title()
+
 
 def parse_args(raw: str) -> dict:
     try:
@@ -50,11 +53,15 @@ def parse_args(raw: str) -> dict:
         except:
             return {}
 
+
 # ---------------- Helpers: available agri years ----------------
 def agri_year_bounds():
     with sqlite3.connect(DB_FILE) as conn:
-        df = pd.read_sql_query("SELECT MIN(Year) AS miny, MAX(Year) AS maxy FROM crop_production;", conn)
-    return int(df.loc[0,"miny"]), int(df.loc[0,"maxy"])
+        df = pd.read_sql_query(
+            "SELECT MIN(Year) AS miny, MAX(Year) AS maxy FROM crop_production;", conn
+        )
+    return int(df.loc[0, "miny"]), int(df.loc[0, "maxy"])
+
 
 # ---------------- Rainfall ----------------
 def get_rainfall_data(states: list[str], years: list[int]) -> str:
@@ -88,12 +95,15 @@ def get_rainfall_data(states: list[str], years: list[int]) -> str:
                 disp = sub["State"].iloc[0]
                 lines.append(f"• {disp}")
                 for _, r in sub.iterrows():
-                    lines.append(f"   - {int(r['Year'])}: {float(r['Annual_Rainfall']):.1f} mm")
+                    lines.append(
+                        f"   - {int(r['Year'])}: {float(r['Annual_Rainfall']):.1f} mm"
+                    )
         lines.append("[Source: IMD Area Weighted Annual Rainfall (1901–2015)]")
         return "\n".join(lines)
 
     except Exception as e:
         return f"Rainfall error: {e}"
+
 
 # ---------------- Crop: Top N (MT) with year fallback ----------------
 def get_top_crops(states: list[str], years: list[int], top_m: int) -> str:
@@ -107,7 +117,7 @@ def get_top_crops(states: list[str], years: list[int], top_m: int) -> str:
         note = ""
         if not usable_years:
             # choose nearest available year to the requested median
-            target = sorted(years)[len(years)//2]
+            target = sorted(years)[len(years) // 2]
             nearest = max(min(target, maxy), miny)
             usable_years = [nearest]
             note = f"(No crop data for {years}; showing {nearest} instead.)"
@@ -130,19 +140,32 @@ def get_top_crops(states: list[str], years: list[int], top_m: int) -> str:
             if df.empty:
                 summaries.append(f"No crop data was available for {st}.")
             else:
-                items = [f"{idx+1}. {row['Crop']} ({row['Total_Production']:,.0f} MT)"
-                         for idx, row in df.iterrows()]
-                span = f"{min(usable_years)}–{max(usable_years)}" if len(usable_years)>1 else f"{usable_years[0]}"
-                summaries.append(f"The top {top_m} crops in {st} for {span} were: " + " ".join(items))
+                items = [
+                    f"{idx+1}. {row['Crop']} ({row['Total_Production']:,.0f} MT)"
+                    for idx, row in df.iterrows()
+                ]
+                span = (
+                    f"{min(usable_years)}–{max(usable_years)}"
+                    if len(usable_years) > 1
+                    else f"{usable_years[0]}"
+                )
+                summaries.append(
+                    f"The top {top_m} crops in {st} for {span} were: " + " ".join(items)
+                )
         conn.close()
 
         header = "Top Crops\n---------\n"
         if note:
             header += note + "\n"
-        return header + "\n".join(summaries) + "\n[Source: State/UT-wise Production of Principal Crops (2009–2015)]"
+        return (
+            header
+            + "\n".join(summaries)
+            + "\n[Source: State/UT-wise Production of Principal Crops (2009–2015)]"
+        )
 
     except Exception as e:
         return f"Crops error: {e}"
+
 
 # ---------------- Crop: Total sum (MT) ----------------
 def get_total_crop_production(states: list[str], years: list[int]) -> str:
@@ -162,55 +185,85 @@ def get_total_crop_production(states: list[str], years: list[int]) -> str:
                   AND Year IN ({ph});
             """
             df = pd.read_sql_query(q, conn, params=(stn, *years))
-            total = float(df.loc[0, "Total"]) if not df.empty and pd.notna(df.loc[0, "Total"]) else 0.0
+            total = (
+                float(df.loc[0, "Total"])
+                if not df.empty and pd.notna(df.loc[0, "Total"])
+                else 0.0
+            )
             rows.append((st, total))
         conn.close()
 
         lines = ["Total Crop Production", "---------------------"]
         if len(years) == 1:
-            for (st, total) in rows:
+            for st, total in rows:
                 lines.append(f"• {st}: {total:,.0f} MT (total in {years[0]})")
         else:
             span = f"{min(years)}–{max(years)}"
-            for (st, total) in rows:
+            for st, total in rows:
                 lines.append(f"• {st}: {total:,.0f} MT (total across {span})")
 
-        lines.append("[Source: State/UT-wise Production of Principal Crops (2009–2015)]")
+        lines.append(
+            "[Source: State/UT-wise Production of Principal Crops (2009–2015)]"
+        )
         return "\n".join(lines)
 
     except Exception as e:
         return f"Total crops error: {e}"
 
+
 # ---------------- NEW: Rainfall vs Total Crop correlation (Pearson r) over last N years ----------------
 def get_rainfall_crop_correlation(state: str, last_n: int) -> str:
     state_disp = pretty_state(state)
     stn = canon_state(state)
-    print(f"--- TOOL: get_rainfall_crop_correlation state={state_disp}, last_n={last_n} ---")
+    print(
+        f"--- TOOL: get_rainfall_crop_correlation state={state_disp}, last_n={last_n} ---"
+    )
     try:
         with sqlite3.connect(DB_FILE) as conn:
             # latest common year available in both tables for the state
-            y_r = pd.read_sql_query("SELECT MAX(Year) AS y FROM rainfall WHERE StateNorm = ?", conn, params=(stn,))
-            y_c = pd.read_sql_query("SELECT MAX(Year) AS y FROM crop_production WHERE StateNorm = ?", conn, params=(stn,))
-            if y_r.empty or pd.isna(y_r.loc[0,"y"]) or y_c.empty or pd.isna(y_c.loc[0,"y"]):
+            y_r = pd.read_sql_query(
+                "SELECT MAX(Year) AS y FROM rainfall WHERE StateNorm = ?",
+                conn,
+                params=(stn,),
+            )
+            y_c = pd.read_sql_query(
+                "SELECT MAX(Year) AS y FROM crop_production WHERE StateNorm = ?",
+                conn,
+                params=(stn,),
+            )
+            if (
+                y_r.empty
+                or pd.isna(y_r.loc[0, "y"])
+                or y_c.empty
+                or pd.isna(y_c.loc[0, "y"])
+            ):
                 return f"No data available for {state_disp}."
 
-            ymax = int(min(y_r.loc[0,"y"], y_c.loc[0,"y"]))
+            ymax = int(min(y_r.loc[0, "y"], y_c.loc[0, "y"]))
             ymin = ymax - int(last_n) + 1
 
-            rain = pd.read_sql_query("""
+            rain = pd.read_sql_query(
+                """
                 SELECT Year, Annual_Rainfall AS rain
                 FROM rainfall
                 WHERE StateNorm = ? AND Year BETWEEN ? AND ?
                 ORDER BY Year
-            """, conn, params=(stn, ymin, ymax))
+            """,
+                conn,
+                params=(stn, ymin, ymax),
+            )
 
-            crops = pd.read_sql_query("""
+            crops = pd.read_sql_query(
+                """
                 SELECT Year, SUM(ProductionMT) AS prod
                 FROM crop_production
                 WHERE StateNorm = ? AND Year BETWEEN ? AND ?
                 GROUP BY Year
                 ORDER BY Year
-            """, conn, params=(stn, ymin, ymax))
+            """,
+                conn,
+                params=(stn, ymin, ymax),
+            )
 
         df = pd.merge(rain, crops, on="Year", how="inner").dropna()
         if len(df) < 3:
@@ -220,9 +273,12 @@ def get_rainfall_crop_correlation(state: str, last_n: int) -> str:
 
         def interp(val):
             a = abs(val)
-            if a >= 0.7:  return "strong"
-            if a >= 0.4:  return "moderate"
-            if a >= 0.2:  return "weak"
+            if a >= 0.7:
+                return "strong"
+            if a >= 0.4:
+                return "moderate"
+            if a >= 0.2:
+                return "weak"
             return "very weak/none"
 
         sign = "positive" if r >= 0 else "negative"
@@ -238,6 +294,7 @@ def get_rainfall_crop_correlation(state: str, last_n: int) -> str:
 
     except Exception as e:
         return f"Correlation error: {e}"
+
 
 # ---------------- Tool List ----------------
 tools = [
@@ -297,7 +354,7 @@ tools = [
                 "type": "object",
                 "properties": {
                     "state": {"type": "string"},
-                    "last_n": {"type": "integer"}
+                    "last_n": {"type": "integer"},
                 },
                 "required": ["state", "last_n"],
             },
@@ -311,6 +368,7 @@ available_functions = {
     "get_total_crop_production": get_total_crop_production,
     "get_rainfall_crop_correlation": get_rainfall_crop_correlation,
 }
+
 
 # ---------------- Conversation (multi-tool + final “Answer:” block) ----------------
 def run_conversation_groq(user_question: str) -> str:
@@ -335,8 +393,12 @@ def run_conversation_groq(user_question: str) -> str:
 
     try:
         first = client.chat.completions.create(
-            model=MODEL_NAME, messages=messages, tools=tools, tool_choice="auto",
-            max_tokens=2048, temperature=0.1
+            model=MODEL_NAME,
+            messages=messages,
+            tools=tools,
+            tool_choice="auto",
+            max_tokens=2048,
+            temperature=0.1,
         )
         msg = first.choices[0].message
         tool_calls = msg.tool_calls
@@ -374,9 +436,14 @@ def run_conversation_groq(user_question: str) -> str:
                     result = f"Unknown function: {fn_name}"
 
                 tool_outputs.append(result)
-                messages.append({
-                    "tool_call_id": call.id, "role": "tool", "name": fn_name, "content": result
-                })
+                messages.append(
+                    {
+                        "tool_call_id": call.id,
+                        "role": "tool",
+                        "name": fn_name,
+                        "content": result,
+                    }
+                )
 
             # Final NLU pass → concise conclusion from tool outputs
             final_instructions = (
@@ -386,7 +453,12 @@ def run_conversation_groq(user_question: str) -> str:
                 "Return a short, clear paragraph."
             )
             messages.append({"role": "system", "content": final_instructions})
-            messages.append({"role": "user", "content": f"Question: {user_question}\n\nUse the tool outputs to answer."})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": f"Question: {user_question}\n\nUse the tool outputs to answer.",
+                }
+            )
 
             final = client.chat.completions.create(
                 model=MODEL_NAME, messages=messages, max_tokens=300, temperature=0.0
@@ -402,10 +474,13 @@ def run_conversation_groq(user_question: str) -> str:
     except Exception as e:
         return f"Conversation error: {e}"
 
+
 # ---------------- CLI ----------------
 if __name__ == "__main__":
     print(f"--- Groq {MODEL_NAME} Chatbot Initialized ---")
-    print("Ask about rainfall, top crops, totals, correlation, or both. Type 'quit' to exit.\n")
+    print(
+        "Ask about rainfall, top crops, totals, correlation, or both. Type 'quit' to exit.\n"
+    )
     while True:
         try:
             user_input = input("You: ").strip()
