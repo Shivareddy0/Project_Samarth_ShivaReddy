@@ -1,6 +1,0 @@
-streamlit
-pandas
-numpy
-scipy
-groq
-python-dotenv
