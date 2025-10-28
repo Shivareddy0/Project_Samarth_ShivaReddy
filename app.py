@@ -1,9 +1,22 @@
+import streamlit as st
+import sys, traceback
+
+try:
+    st.set_page_config(page_title="Project Samarth", layout="wide")
+    st.title("Project Samarth")
+except Exception as e:
+    st.error(f"App failed to start: {e}")
+    st.code(traceback.format_exc())
+
+
 import time
 import streamlit as st
 
 # Import your chatbot runner (uses your existing chatbot.py)
 try:
-    from chatbot import run_conversation_groq   # <- keep this as-is (your file is chatbot.py)
+    from chatbot import (
+        run_conversation_groq,
+    )  # <- keep this as-is (your file is chatbot.py)
 except ImportError:
     st.error("Error: Could not import run_conversation_groq from chatbot.py.")
     st.stop()
@@ -17,7 +30,8 @@ st.set_page_config(
 )
 
 # ---------- Global styles ----------
-st.markdown("""
+st.markdown(
+    """
 <style>
 /* ---------- Root background & scrollbars ---------- */
 :root {
@@ -190,13 +204,16 @@ a:hover { color: #c4b5fd; }
 }
 .header-card b { color: #a78bfa; }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 # ---------- Header ----------
 # (extra spacer div – belt & suspenders to avoid any clipping in some browsers)
 st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
 
-st.markdown("""
+st.markdown(
+    """
 <div class="header-container">
   <div class="header-left">
     <div class="app-title">🌾 Project Samarth — Agriculture × Climate Q&A</div>
@@ -218,13 +235,19 @@ st.markdown("""
     </div>
   </div>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 # ---------- Sidebar ----------
 with st.sidebar:
     st.header("🔎 About")
-    st.write("This prototype answers policy-style questions by combining rainfall and crop production data. It runs locally against a SQLite DB built from official CSVs.")
-    st.write("**Citations** are printed under each block so reviewers can trace data sources.")
+    st.write(
+        "This prototype answers policy-style questions by combining rainfall and crop production data. It runs locally against a SQLite DB built from official CSVs."
+    )
+    st.write(
+        "**Citations** are printed under each block so reviewers can trace data sources."
+    )
     st.write("---")
 
     st.subheader("⚡ Quick Examples")
@@ -247,7 +270,9 @@ with st.sidebar:
         for m in st.session_state.messages:
             role = m["role"].upper()
             txt.append(f"{role}: {m['content']}")
-        st.download_button("Download .txt", "\n\n".join(txt), "samarth_chat.txt", "text/plain")
+        st.download_button(
+            "Download .txt", "\n\n".join(txt), "samarth_chat.txt", "text/plain"
+        )
 
 # ---------- Init session ----------
 if "messages" not in st.session_state:
@@ -256,23 +281,33 @@ if "messages" not in st.session_state:
 # ---------- Render chat history ----------
 for m in st.session_state.messages:
     if m["role"] == "user":
-        st.markdown(f'<div class="chat-bubble-user">{m["content"]}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="chat-bubble-user">{m["content"]}</div>',
+            unsafe_allow_html=True,
+        )
     else:
         content = m["content"]
         if "\n\nAnswer:\n" in content:
             tools, answer = content.split("\n\nAnswer:\n", 1)
             with st.expander("📦 Tool outputs (traceable)", expanded=False):
                 st.code(tools.strip(), language="markdown")
-            st.markdown(f'<div class="answer-block">Answer:<br>{answer.strip()}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="answer-block">Answer:<br>{answer.strip()}</div>',
+                unsafe_allow_html=True,
+            )
         else:
-            st.markdown(f'<div class="chat-bubble-bot">{content}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="chat-bubble-bot">{content}</div>', unsafe_allow_html=True
+            )
 
 st.write("---")
 
 # ---------- Chat input row ----------
 prefill = st.session_state.pop("_prefill", "") if "_prefill" in st.session_state else ""
 user_q = None
-if prefill and ("_submit_trigger" in st.session_state and st.session_state.pop("_submit_trigger")):
+if prefill and (
+    "_submit_trigger" in st.session_state and st.session_state.pop("_submit_trigger")
+):
     user_q = prefill
 else:
     user_q = st.chat_input(
@@ -292,8 +327,13 @@ if user_q:
         for line in bot_text.splitlines():
             buf += line + "\n"
             time.sleep(0.02)
-            st.markdown(f'<div class="chat-bubble-bot small">{buf}▌</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="chat-bubble-bot">{bot_text}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="chat-bubble-bot small">{buf}▌</div>',
+                unsafe_allow_html=True,
+            )
+        st.markdown(
+            f'<div class="chat-bubble-bot">{bot_text}</div>', unsafe_allow_html=True
+        )
 
     st.session_state.messages.append({"role": "assistant", "content": bot_text})
 
@@ -304,4 +344,7 @@ with left:
         st.session_state.messages = []
         st.rerun()
 with right:
-    st.markdown('<div class="footer-note">Built for the Bharat Digital Fellowship — Project Samarth.</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="footer-note">Built for the Bharat Digital Fellowship — Project Samarth.</div>',
+        unsafe_allow_html=True,
+    )
