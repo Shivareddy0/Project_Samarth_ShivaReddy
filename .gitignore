@@ -1,0 +1,10 @@
+# secrets
+.env
+*.env
+
+# venv / IDE / cache
+venv/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
